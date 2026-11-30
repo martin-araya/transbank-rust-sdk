@@ -75,4 +75,4 @@ Las decisiones de arquitectura (`ADR-001` a `ADR-007`), el glosario de mapeo Jav
 
 ## Licencia
 
-Distribuido bajo licencia **BSD-3-Clause** (ver [`LICENSE.md`](LICENSE.md)).
+Distribuido bajo licencia **BSD-3-Clause** (ver [`LICENSE`](LICENSE)).
