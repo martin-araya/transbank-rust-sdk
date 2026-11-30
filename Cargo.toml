@@ -5,18 +5,23 @@ edition = "2021"
 license = "BSD-3-Clause"
 readme = "README.md"
 repository = "https://github.com/martin-araya/transbank-rust-sdk"
-description = "Transbank API integration SDK for Rust (Webpay Plus, Oneclick Mall, Patpass Comercio, Transacción Completa)"
-keywords = ["transbank", "webpay", "oneclick", "patpass", "chile"]
+description = "Transbank API integration SDK for Rust (Webpay Plus, Oneclick Mall, Patpass Comercio, Transacción Completa, POS Integrado)"
+keywords = ["transbank", "webpay", "oneclick", "patpass", "pos"]
 categories = ["api-bindings"]
 
 [features]
 default = []
 blocking = ["reqwest/blocking"]
+pos-serial = ["dep:serialport"]
+host-to-host-tls = ["dep:rustls", "dep:rustls-pki-types"]
 
 [dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+rustls-pki-types = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serialport = { version = "4", default-features = false, optional = true }
 thiserror = "2"
 tracing = "0.1"
 

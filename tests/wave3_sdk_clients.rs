@@ -181,6 +181,12 @@ async fn webpay_plus_normal_and_deferred_full_flow() {
             integration_commerce_codes::WEBPAY_PLUS,
         ))
         .and(header("Tbk-Api-Key-Secret", integration_api_keys::WEBPAY))
+        .and(body_json(json!({
+            "buy_order": "bo-1",
+            "session_id": "s-1",
+            "amount": 1000.0,
+            "return_url": "https://commerce.cl/return"
+        })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
             "token": TEST_TOKEN,
             "url": "https://webpay3gint.transbank.cl/webpayserver/initTransaction"
@@ -215,6 +221,7 @@ async fn webpay_plus_normal_and_deferred_full_flow() {
 
     Mock::given(method("POST"))
         .and(path(format!("{base}/transactions/{TEST_TOKEN}/refunds")))
+        .and(body_json(json!({ "amount": 1000.0 })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
             "type": "REVERSED",
             "balance": 0.0,
@@ -225,6 +232,11 @@ async fn webpay_plus_normal_and_deferred_full_flow() {
 
     Mock::given(method("PUT"))
         .and(path(format!("{base}/transactions/{TEST_TOKEN}/capture")))
+        .and(body_json(json!({
+            "buy_order": "bo-1",
+            "authorization_code": "1213",
+            "capture_amount": 1000.0
+        })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "authorization_code": "1213",
             "authorization_date": "2026-11-29T20:00:00Z",
@@ -273,7 +285,6 @@ async fn webpay_plus_normal_and_deferred_full_flow() {
         .expect("capture should succeed");
     assert_eq!(captured.captured_amount, 1000.0);
 
-    // Validation error check
     let invalid = tx.create("   ", "s-1", 1000.0, "https://commerce.cl").await;
     assert!(invalid.is_err());
 }
@@ -285,6 +296,16 @@ async fn webpay_plus_mall_flow() {
 
     Mock::given(method("POST"))
         .and(path(&base))
+        .and(body_json(json!({
+            "buy_order": "mall-1",
+            "session_id": "sess-1",
+            "return_url": "https://commerce.cl/ret",
+            "details": [{
+                "amount": 1000.0,
+                "commerce_code": integration_commerce_codes::WEBPAY_PLUS_MALL_CHILD1,
+                "buy_order": "child-1"
+            }]
+        })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
             "token": TEST_TOKEN,
             "url": "https://webpay3gint.transbank.cl/init"
@@ -317,6 +338,11 @@ async fn webpay_plus_mall_flow() {
 
     Mock::given(method("POST"))
         .and(path(format!("{base}/{TEST_TOKEN}/refunds")))
+        .and(body_json(json!({
+            "buy_order": "child-1",
+            "commerce_code": integration_commerce_codes::WEBPAY_PLUS_MALL_CHILD1,
+            "amount": 1000.0
+        })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
             "type": "REVERSED",
             "response_code": 0
@@ -326,6 +352,12 @@ async fn webpay_plus_mall_flow() {
 
     Mock::given(method("PUT"))
         .and(path(format!("{base}/{TEST_TOKEN}/capture")))
+        .and(body_json(json!({
+            "commerce_code": integration_commerce_codes::WEBPAY_PLUS_MALL_CHILD1,
+            "buy_order": "child-1",
+            "authorization_code": "1213",
+            "capture_amount": 500.0
+        })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "authorization_code": "1213",
             "captured_amount": 500.0,
@@ -411,6 +443,11 @@ async fn oneclick_mall_inscription_transaction_and_bin_info_flow() {
 
     Mock::given(method("POST"))
         .and(path(format!("{base}/inscriptions")))
+        .and(body_json(json!({
+            "username": "user1",
+            "email": "u@example.com",
+            "response_url": "https://commerce.cl/fin"
+        })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
             "token": TEST_TOKEN,
             "url_webpay": "https://webpay3gint.transbank.cl/inscription"
@@ -432,12 +469,27 @@ async fn oneclick_mall_inscription_transaction_and_bin_info_flow() {
 
     Mock::given(method("DELETE"))
         .and(path(format!("{base}/inscriptions")))
+        .and(body_json(json!({
+            "username": "user1",
+            "tbk_user": "tbk-user-1"
+        })))
         .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
 
     Mock::given(method("POST"))
         .and(path(format!("{base}/transactions")))
+        .and(body_json(json!({
+            "username": "user1",
+            "tbk_user": "tbk-user-1",
+            "buy_order": "parent-1",
+            "details": [{
+                "amount": 1500.0,
+                "commerce_code": integration_commerce_codes::ONECLICK_MALL_CHILD1,
+                "buy_order": "child-1",
+                "installments_number": 1
+            }]
+        })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
             "buy_order": "parent-1",
             "details": [{ "amount": 1500.0, "status": "AUTHORIZED", "response_code": 0 }]
@@ -456,6 +508,11 @@ async fn oneclick_mall_inscription_transaction_and_bin_info_flow() {
 
     Mock::given(method("POST"))
         .and(path(format!("{base}/transactions/parent-1/refunds")))
+        .and(body_json(json!({
+            "commerce_code": integration_commerce_codes::ONECLICK_MALL_CHILD1,
+            "detail_buy_order": "child-1",
+            "amount": 1500.0
+        })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({
             "type": "REVERSED",
             "response_code": 0
@@ -465,6 +522,12 @@ async fn oneclick_mall_inscription_transaction_and_bin_info_flow() {
 
     Mock::given(method("PUT"))
         .and(path(format!("{base}/transactions/capture")))
+        .and(body_json(json!({
+            "commerce_code": integration_commerce_codes::ONECLICK_MALL_CHILD1,
+            "buy_order": "child-1",
+            "authorization_code": "1213",
+            "capture_amount": 1500.0
+        })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "authorization_code": "1213",
             "captured_amount": 1500.0,
@@ -475,6 +538,7 @@ async fn oneclick_mall_inscription_transaction_and_bin_info_flow() {
 
     Mock::given(method("POST"))
         .and(path(format!("{base}/bin_info")))
+        .and(body_json(json!({ "tbk_user": "tbk-user-1" })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "bin_issuer": "TEST BANK",
             "bin_payment_type": "CREDIT",
@@ -566,12 +630,6 @@ async fn oneclick_mall_inscription_transaction_and_bin_info_flow() {
     );
     assert!(bin.query_bin(" tbk-user-1").await.is_err());
 
-    // Verify 404 maps to InscriptionDelete error kind
-    Mock::given(method("DELETE"))
-        .and(path(format!("{base}/inscriptions")))
-        .respond_with(ResponseTemplate::new(404))
-        .mount(&server)
-        .await;
     let server2 = MockServer::start().await;
     Mock::given(method("DELETE"))
         .and(path(format!("{base}/inscriptions")))
@@ -596,6 +654,31 @@ async fn transaccion_completa_normal_and_mall_flow() {
 
     Mock::given(method("POST"))
         .and(path(&base))
+        .and(body_json(json!({
+            "buy_order": "full-1",
+            "session_id": "s-1",
+            "amount": 1000.0,
+            "card_number": "4000000000000000",
+            "cvv": 123,
+            "card_expiration_date": "12/28"
+        })))
+        .respond_with(ResponseTemplate::new(202).set_body_json(json!({ "token": TEST_TOKEN })))
+        .mount(&server)
+        .await;
+
+    Mock::given(method("POST"))
+        .and(path(&base))
+        .and(body_json(json!({
+            "buy_order": "mall-full-1",
+            "session_id": "s-1",
+            "card_number": "4000000000000000",
+            "card_expiration_date": "12/28",
+            "details": [{
+                "amount": 1000.0,
+                "commerce_code": "597055555574",
+                "buy_order": "c-1"
+            }]
+        })))
         .respond_with(ResponseTemplate::new(202).set_body_json(json!({ "token": TEST_TOKEN })))
         .mount(&server)
         .await;
@@ -708,7 +791,14 @@ async fn transaccion_completa_normal_and_mall_flow() {
     let details = MallTransactionCreateDetails::build_with(1000.0, "597055555574", "c-1");
     assert_eq!(
         mall_full
-            .create("full-1", "s-1", "4000000000000000", "12/28", &details, None)
+            .create(
+                "mall-full-1",
+                "s-1",
+                "4000000000000000",
+                "12/28",
+                &details,
+                None
+            )
             .await
             .expect("mall full create")
             .token

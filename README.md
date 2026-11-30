@@ -4,15 +4,21 @@ SDK de integración con las APIs REST de Transbank en Rust puro, migrado con par
 
 ## Productos soportados
 
-- **Webpay Plus** (Normal, Diferido, Mall y Mall Diferido): `WebpayPlusTransaction`, `WebpayPlusMallTransaction`
-- **Oneclick Mall**: `OneclickMallInscription`, `OneclickMallTransaction`, `OneclickMallBinInfo`
-- **Patpass Comercio**: `PatpassInscription`
-- **Transacción Completa** (Normal, Diferido, Mall y Mall Diferido): `FullTransaction`, `MallFullTransaction`
+- **Webpay Plus** (Normal, Diferido, Mall y Mall Diferido — REST `v1.2`): `WebpayPlusTransaction`, `WebpayPlusMallTransaction`
+- **Oneclick Mall** (Inscripción, Transacción, Consulta BIN — REST `v1.2`): `OneclickMallInscription`, `OneclickMallTransaction`, `OneclickMallBinInfo`
+- **Patpass Comercio** (Inscripción PAT + formulario POST): `PatpassInscription`, `PatpassRedirectForm`
+- **Transacción Completa** (Normal, Sin CVV, Diferido y Mall — REST `v1.2`): `FullTransaction`, `MallFullTransaction`
+- **Transacción Completa Estándar Marca** (3DS / COF / MIT / Verificación de cuenta — REST `v1.4`): `FullTransactionEstandarMarca`
+- **POS Integrado y POS Autoservicio** (Serial RS-232): `POSIntegrado`, `POSAutoservicio` (puertos físicos con feature `pos-serial`)
+- **Host-to-Host Pinpad WiFi** (TCP/IP y mTLS `rustls` SPDH): `HostToHostClient`, `HostToHostServerHandler` (mTLS con feature `host-to-host-tls`)
 
-## Requisitos
+## Requisitos y Features
 
 - Rust `1.80+` (edition `2021`)
-- Runtime `tokio` para la API `async` por defecto (opcionalmente feature `blocking` para cliente HTTP síncrono)
+- Runtime `tokio` para la API `async` por defecto
+- Feature `blocking`: clientes HTTP síncronos en `transbank_rust_sdk::blocking`
+- Feature `pos-serial`: soporte de puertos seriales físicos vía `serialport`
+- Feature `host-to-host-tls`: autenticación mutua TLS 1.2+ (`H2hTlsConfig`, `H2hTlsServer`)
 
 ## Instalación
 

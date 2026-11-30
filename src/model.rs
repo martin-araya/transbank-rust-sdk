@@ -1,20 +1,38 @@
-//! Core models shared across Transbank products (`cl.transbank.model`).
+//! Modelos transversales compartidos entre productos Transbank (`cl.transbank.model`).
+//!
+//! Incluye la estructura base [`Options`], el detalle de tarjeta [`CardDetail`], la respuesta base
+//! de reembolso [`BaseRefundResponse`] y el constructor de comercios hijos [`MallTransactionCreateDetails`].
 
 use crate::common::{api_constants, IntegrationType};
 use serde::{Deserialize, Serialize};
 
-/// Configuration options for a Transbank transaction or inscription client.
+/// Opciones de configuración para clientes REST de Transbank (código de comercio, API key, ambiente y timeout).
+///
+/// Normalmente se envuelve mediante [`crate::WebpayOptions`] o [`crate::PatpassOptions`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
+    /// Código de comercio asignado por Transbank.
     pub commerce_code: String,
+    /// Llave secreta (`Tbk-Api-Key-Secret` o `Authorization`).
     pub api_key: String,
+    /// Ambiente destino (`Test`, `Live`, `Mock` o `ServerMock`).
     pub integration_type: IntegrationType,
+    /// Tiempo máximo de espera HTTP en milisegundos (por defecto `600_000` ms).
     pub timeout_ms: u64,
+    /// URL base explícita (obligatoria en [`IntegrationType::Mock`], opcional en otros ambientes).
     pub base_url: Option<String>,
 }
 
 impl Options {
-    /// Creates options with the default SDK timeout (`600_000` ms).
+    /// Crea opciones con el timeout por defecto del SDK (`600_000` ms).
+    ///
+    /// # Examples
+    /// ```rust
+    /// use transbank_rust_sdk::{IntegrationType, Options};
+    ///
+    /// let opts = Options::new("597055555532", "secret", IntegrationType::Test);
+    /// assert_eq!(opts.timeout_ms, 600_000);
+    /// ```
     pub fn new(
         commerce_code: impl Into<String>,
         api_key: impl Into<String>,
@@ -29,7 +47,7 @@ impl Options {
         }
     }
 
-    /// Creates options with an explicit request timeout in milliseconds.
+    /// Crea opciones especificando un timeout HTTP explícito en milisegundos.
     pub fn with_timeout(
         commerce_code: impl Into<String>,
         api_key: impl Into<String>,
@@ -45,13 +63,13 @@ impl Options {
         }
     }
 
-    /// Overrides the base URL resolved from `integration_type` (useful for mock servers on ephemeral ports).
+    /// Sobrescribe la URL base resuelta desde `integration_type` (útil para servidores mock o proxies).
     pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = Some(base_url.into());
         self
     }
 
-    /// Returns `true` when both `commerce_code` and `api_key` are empty after trimming.
+    /// Retorna `true` cuando tanto `commerce_code` como `api_key` están vacíos tras recortar `<= U+0020`.
     pub fn is_empty(&self) -> bool {
         self.commerce_code
             .trim_matches(|c: char| c <= '\u{0020}')
@@ -63,54 +81,85 @@ impl Options {
     }
 }
 
-/// Masked card details returned by commit/status/authorize responses.
+/// Datos enmascarados de tarjeta devueltos por respuestas de confirmación, estado o autorización.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct CardDetail {
+    /// Últimos 4 dígitos enmascarados o visibles de la tarjeta utilizada.
     pub card_number: Option<String>,
 }
 
-/// Common fields shared by refund responses across Transbank products.
+/// Campos comunes presentes en respuestas de reembolso / anulación (`REVERSED` o `NULLIFIED`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct BaseRefundResponse {
+    /// Tipo de devolución ejecutada por Transbank (`REVERSED` o `NULLIFIED`).
     #[serde(rename = "type")]
     pub refund_type: Option<String>,
-    #[serde(default)]
+    /// Saldo remanente luego de una anulación parcial o total.
+    #[serde(
+        default,
+        deserialize_with = "crate::util::json::deserialize_null_default"
+    )]
     pub balance: f64,
+    /// Código de autorización asociado a la anulación (`NULLIFIED`).
     pub authorization_code: Option<String>,
-    #[serde(default)]
+    /// Código de respuesta de autorización (`0` = aprobada).
+    #[serde(
+        default,
+        deserialize_with = "crate::util::json::deserialize_null_default"
+    )]
     pub response_code: i8,
+    /// Fecha y hora ISO-8601 de la anulación.
     pub authorization_date: Option<String>,
-    #[serde(default)]
+    /// Monto anulado en la operación.
+    #[serde(
+        default,
+        deserialize_with = "crate::util::json::deserialize_null_default"
+    )]
     pub nullified_amount: f64,
+    /// Saldo prepago cuando aplica a tarjetas prepago.
     pub prepaid_balance: Option<f64>,
 }
 
-/// Line-item details for creating a Webpay Plus Mall or FullTransaction Mall transaction.
+/// Lista constructora de comercios hijos para Webpay Plus Mall y Transacción Completa Mall.
+///
+/// # Examples
+/// ```rust
+/// use transbank_rust_sdk::MallTransactionCreateDetails;
+///
+/// let mut details = MallTransactionCreateDetails::build_with(1_000.0, "597055555536", "child-1")
+///     .add(2_500.0, "597055555537", "child-2");
+/// assert_eq!(details.details().len(), 2);
+/// assert!(details.remove(1_000.0, "597055555536", "child-1"));
+/// assert_eq!(details.details().len(), 1);
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MallTransactionCreateDetails {
     detail_list: Vec<MallDetail>,
 }
 
-/// Single child commerce entry inside [`MallTransactionCreateDetails`].
+/// Ítem individual de comercio hijo dentro de [`MallTransactionCreateDetails`].
 ///
-/// Note (ADR-006): fixes the Java bug where `Detail::equals` compared `commerceCode` against `buyOrder`.
+/// Nota (ADR-006): corrige el bug del SDK Java donde `Detail::equals` comparaba `commerceCode` contra `buyOrder`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct MallDetail {
+    /// Monto correspondiente a la tienda hija.
     pub amount: f64,
+    /// Código de comercio hijo (máx. 12 unidades UTF-16).
     pub commerce_code: String,
+    /// Orden de compra única de la tienda hija (máx. 26 unidades UTF-16).
     pub buy_order: String,
 }
 
 impl MallTransactionCreateDetails {
-    /// Creates an empty builder.
+    /// Crea un constructor vacío de comercios hijos.
     pub fn build() -> Self {
         Self::default()
     }
 
-    /// Creates a builder seeded with an initial detail entry.
+    /// Crea un constructor inicializado con un primer comercio hijo.
     pub fn build_with(
         amount: f64,
         commerce_code: impl Into<String>,
@@ -119,7 +168,7 @@ impl MallTransactionCreateDetails {
         Self::build().add(amount, commerce_code, buy_order)
     }
 
-    /// Appends a child commerce detail entry.
+    /// Agrega un nuevo comercio hijo al listado de detalles.
     pub fn add(
         mut self,
         amount: f64,
@@ -134,7 +183,7 @@ impl MallTransactionCreateDetails {
         self
     }
 
-    /// Removes the first matching detail entry (ADR-006: fixed from Java's unmodifiable-list bug).
+    /// Elimina la primera coincidencia exacta de comercio hijo (ADR-006: corrige la lista inmutable de Java).
     pub fn remove(&mut self, amount: f64, commerce_code: &str, buy_order: &str) -> bool {
         let target = MallDetail {
             amount,
@@ -149,7 +198,7 @@ impl MallTransactionCreateDetails {
         }
     }
 
-    /// Returns an immutable slice of all detail entries.
+    /// Retorna un slice inmutable con todos los detalles acumulados.
     pub fn details(&self) -> &[MallDetail] {
         &self.detail_list
     }

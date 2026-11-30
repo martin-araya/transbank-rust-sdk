@@ -1,25 +1,29 @@
-//! Root exception / error types (`cl.transbank.exception`).
+//! Tipos raíz de error transversal (`cl.transbank.exception`).
 
 use thiserror::Error;
 
-/// General error returned when a Transbank SDK operation fails.
+/// Error base retornado por fallas de API, validación local, serialización o transporte en el SDK.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum TransbankError {
+    /// Respuesta de error HTTP / dominio proveniente de los servidores de Transbank.
     #[error("{message}")]
     Api { code: i32, message: String },
 
+    /// Falla de validación previa en memoria antes de enviar una petición HTTP.
     #[error("Validation error: {0}")]
     Validation(String),
 
+    /// Error de serialización o deserialización JSON (incluye respuestas inesperadamente vacías).
     #[error("Serialization error: {0}")]
     Serialization(String),
 
+    /// Error de red, TLS, timeout o lectura de respuesta HTTP.
     #[error("Transport error: {0}")]
     Transport(String),
 }
 
 impl TransbankError {
-    /// Creates a new API/domain error without a specific HTTP status code (`-1` in Java).
+    /// Crea un error de API/dominio sin código HTTP específico (`-1` por convención Java).
     pub fn with_message(message: impl Into<String>) -> Self {
         Self::Api {
             code: -1,
@@ -27,7 +31,7 @@ impl TransbankError {
         }
     }
 
-    /// Creates a new API/domain error with an explicit error or HTTP status code.
+    /// Crea un error de API/dominio con código explícito (típicamente código HTTP como `422` o `500`).
     pub fn with_code(code: i32, message: impl Into<String>) -> Self {
         Self::Api {
             code,
@@ -35,7 +39,15 @@ impl TransbankError {
         }
     }
 
-    /// Returns the numeric code (`-1` when none was provided, matching `TransbankException.getCode()`).
+    /// Retorna el código numérico del error (`-1` para errores locales o sin código HTTP).
+    ///
+    /// # Examples
+    /// ```rust
+    /// use transbank_rust_sdk::TransbankError;
+    ///
+    /// assert_eq!(TransbankError::with_message("local").code(), -1);
+    /// assert_eq!(TransbankError::with_code(422, "Invalid token").code(), 422);
+    /// ```
     pub fn code(&self) -> i32 {
         match self {
             Self::Api { code, .. } => *code,

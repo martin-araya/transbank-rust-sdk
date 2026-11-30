@@ -190,10 +190,26 @@ fn transaccion_completa_and_options_and_exceptions_work() {
         session_id: "sid".into(),
         amount: 990.0,
         card_number: "4000000000000000".into(),
-        cvv: 123,
+        cvv: Some(123),
         card_expiration_date: "12/28".into(),
     };
-    assert_eq!(full_create.cvv, 123);
+    assert_eq!(full_create.cvv, Some(123));
+
+    let full_no_cvv = FullTransactionCreateRequest {
+        cvv: None,
+        ..full_create
+    };
+    let no_cvv_json =
+        serde_json::to_value(&full_no_cvv).expect("full create sin cvv must serialize");
+    assert!(no_cvv_json.get("cvv").is_none());
+
+    let no_inst_commits =
+        MallTransactionCommitDetails::build_without_installments("597055555574", "child-2");
+    let no_inst_json =
+        serde_json::to_value(&no_inst_commits.details()[0]).expect("commit detail must serialize");
+    assert!(no_inst_json.get("grace_period").is_none());
+    assert!(no_inst_json.get("id_query_installments").is_none());
+    assert!(no_inst_json.get("deferred_period_index").is_none());
 
     let wp = WebpayOptions::new("597055555532", "key", IntegrationType::Test);
     let pp = PatpassOptions::with_timeout("28299257", "key", IntegrationType::Live, 5000);
